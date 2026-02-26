@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<title>Sistema Didático - Programação Dinâmica Bidimensional</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+body { font-family: Arial; margin: 20px; }
+table { border-collapse: collapse; margin-bottom: 20px; }
+td, th { border: 1px solid #444; padding: 4px 8px; text-align: center; }
+input { width: 60px; }
+button { margin: 10px 0; padding: 6px 12px; }
+.stage { background: #f2f2f2; padding: 10px; margin-bottom: 20px; }
+.result { background: #dff0d8; padding: 10px; }
+.erro { background:#ffb3b3; }
+.ok { background:#b3ffb3; }
+.estagio { margin-top:30px; border:2px solid #000; padding:15px; }
+.solucao { margin-top:30px; border:2px solid #000; padding:15px; }
+button { margin-top:10px; padding:6px 12px; }
+</style>
+</head>
+
+<body>
+
+<h2>Programação Dinâmica – Bidimensional (Aditiva)</h2>
+
+<p><strong>Regra:</strong><br>
+F(i,w1,w2) = max { F(i−1,w1,w2),
+Vi + F(i−1,w1−r1i,w2−r2i) }
+</p>
+
+Nome:
+<input type="text" id="nomeAluno" style="width:250px"><br><br>
+
+Recurso 1 máximo:
+<input type="number" id="W1" value="5">
+
+Recurso 2 máximo:
+<input type="number" id="W2" value="5"><br><br>
+
+Número de projetos:
+<input type="number" id="numEstagios" value="3"><br><br>
+
+<button onclick="gerarParametros()">Gerar Parâmetros</button>
+<button onclick="corrigir()">Corrigir</button>
+<button onclick="gerarPDF()">Gerar PDF</button>
+
+<div id="parametros"></div>
+<div id="area"></div>
+<div id="solucaoArea"></div>
+<div id="nota" style="font-size:20px;margin-top:20px;"></div>
+
+<script>
+
+let W1, W2, n;
+let projetos=[], F=[], politica=[];
+let ultimaNota=0;
+
+function gerarParametros(){
+
+    W1=parseInt(document.getElementById("W1").value);
+    W2=parseInt(document.getElementById("W2").value);
+    n=parseInt(document.getElementById("numEstagios").value);
+
+    let div=document.getElementById("parametros");
+    div.innerHTML="<h3>Informe os parâmetros dos projetos</h3>";
+
+    for(let i=1;i<=n;i++){
+        div.innerHTML+=`
+        <h4>Projeto ${i}</h4>
+        r1: <input type='number' id='r1_${i}'>
+        r2: <input type='number' id='r2_${i}'>
+        Valor: <input type='number' id='v_${i}'><br><br>`;
+    }
+
+    div.innerHTML+="<button onclick='construirDP()'>Construir Tabela</button>";
+}
+
+function construirDP(){
+
+    projetos=[null];
+
+    for(let i=1;i<=n;i++){
+        projetos[i]={
+            r1:parseInt(document.getElementById("r1_"+i).value)||0,
+            r2:parseInt(document.getElementById("r2_"+i).value)||0,
+            valor:parseFloat(document.getElementById("v_"+i).value)||0
+        };
+    }
+
+    calcularCorreto();
+    construirInterface();
+    construirSolucao();
+}
+
+function calcularCorreto(){
+
+    F=[];
+
+    for(let i=0;i<=n;i++){
+        F[i]=[];
+        for(let w1=0;w1<=W1;w1++){
+            F[i][w1]=[];
+            for(let w2=0;w2<=W2;w2++){
+                F[i][w1][w2]=0;
+            }
+        }
+    }
+
+    for(let i=1;i<=n;i++){
+        for(let w1=0;w1<=W1;w1++){
+            for(let w2=0;w2<=W2;w2++){
+
+                let nao=F[i-1][w1][w2];
+                let inc=-Infinity;
+
+                if(w1>=projetos[i].r1 && w2>=projetos[i].r2){
+                    inc=projetos[i].valor+
+                        F[i-1][w1-projetos[i].r1][w2-projetos[i].r2];
+                }
+
+                F[i][w1][w2]=Math.max(nao,inc);
+            }
+        }
+    }
+
+    calcularPolitica();
+}
+
+function calcularPolitica(){
+
+    politica=new Array(n+1).fill(0);
+
+    let w1=W1, w2=W2;
+
+    for(let i=n;i>=1;i--){
+        if(F[i][w1][w2]!==F[i-1][w1][w2]){
+            politica[i]=1;
+            w1-=projetos[i].r1;
+            w2-=projetos[i].r2;
+        }
+    }
+}
+
+/* AQUI ESTÁ A ÚNICA ALTERAÇÃO: NUMERAÇÃO */
+
+function construirInterface(){
+
+    let area=document.getElementById("area");
+    area.innerHTML="";
+
+    for(let i=0;i<=n;i++){
+
+        let div=document.createElement("div");
+        div.className="estagio";
+        if(i === 0){
+    div.innerHTML += "<h3>Estágio 0 (Base Inicial)</h3>";
+}else{
+    div.innerHTML += "<h3>Estágio " + i +
+                     " | r1=" + projetos[i].r1 +
+                     " | r2=" + projetos[i].r2 +
+                     " | Valor=" + projetos[i].valor +
+                     "</h3>";
+}
+
+        let tabela="<table>";
+
+        // Cabeçalho colunas w2
+        tabela+="<tr><th>w1\\w2</th>";
+        for(let w2=0;w2<=W2;w2++){
+            tabela+="<th>"+w2+"</th>";
+        }
+        tabela+="</tr>";
+
+        for(let w1=0;w1<=W1;w1++){
+            tabela+="<tr>";
+
+            // Numeração linhas w1
+            tabela+="<th>"+w1+"</th>";
+
+            for(let w2=0;w2<=W2;w2++){
+                tabela+=`<td>
+                <input type='number' step='any' id='e_${i}_${w1}_${w2}'>
+                </td>`;
+            }
+
+            tabela+="</tr>";
+        }
+
+        tabela+="</table>";
+        div.innerHTML+=tabela;
+        area.appendChild(div);
+    }
+}
+
+function construirSolucao(){
+
+    let div=document.getElementById("solucaoArea");
+
+    let html="<div class='solucao'><h3>Solução do Aluno</h3>";
+
+    for(let i=1;i<=n;i++){
+        html+="Projeto "+i+" (0/1): <input type='number' id='sol_"+i+"'><br>";
+    }
+
+    html+="<br>Valor Ótimo: <input type='number' step='any' id='valorFinal'>";
+    html+="</div>";
+
+    div.innerHTML=html;
+}
+
+function corrigir(){
+
+    let total=0, acertos=0;
+
+    for(let i=0;i<=n;i++){
+        for(let w1=0;w1<=W1;w1++){
+            for(let w2=0;w2<=W2;w2++){
+
+                let campo=document.getElementById(`e_${i}_${w1}_${w2}`);
+                total++;
+
+                if(parseFloat(campo.value)===F[i][w1][w2]){
+                    campo.classList.add("ok"); campo.classList.remove("erro"); acertos++;
+                }else{
+                    campo.classList.add("erro"); campo.classList.remove("ok");
+                }
+            }
+        }
+    }
+
+    for(let i=1;i<=n;i++){
+        let campo=document.getElementById("sol_"+i);
+        total++;
+        if(parseInt(campo.value)===politica[i]){
+            campo.classList.add("ok"); campo.classList.remove("erro"); acertos++;
+        }else{
+            campo.classList.add("erro"); campo.classList.remove("ok");
+        }
+    }
+
+    let campoFinal=document.getElementById("valorFinal");
+    total++;
+    if(parseFloat(campoFinal.value)===F[n][W1][W2]){
+        campoFinal.classList.add("ok"); campoFinal.classList.remove("erro"); acertos++;
+    }else{
+        campoFinal.classList.add("erro"); campoFinal.classList.remove("ok");
+    }
+
+    ultimaNota=Math.round((acertos/total)*100);
+    document.getElementById("nota").innerHTML="Nota: "+ultimaNota+" / 100";
+}
+
+async function gerarPDF(){
+
+    let nome=document.getElementById("nomeAluno").value.trim();
+    if(nome===""){ alert("Informe o nome."); return; }
+
+    const { jsPDF } = window.jspdf;
+    const doc=new jsPDF();
+
+    doc.text("Relatório - DP Bidimensional",10,10);
+    doc.text("Aluno: "+nome,10,18);
+    doc.text("Nota: "+ultimaNota+" / 100",10,26);
+
+    doc.save("relatorio_dp_"+nome+".pdf");
+}
+
+</script>
+
+</body>
+</html>
