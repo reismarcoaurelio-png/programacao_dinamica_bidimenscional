@@ -155,12 +155,16 @@ function construirInterface(){
         div.className="estagio";
         if(i === 0){
     div.innerHTML += "<h3>Estágio 0 (Base Inicial)</h3>";
+    div.innerHTML += "<button onclick='corrigir()'>Corrigir</button>";
+        
 }else{
     div.innerHTML += "<h3>Estágio " + i +
                      " | r1=" + projetos[i].r1 +
                      " | r2=" + projetos[i].r2 +
                      " | Valor=" + projetos[i].valor +
                      "</h3>";
+    div.innerHTML += "<button onclick='corrigir()'>Corrigir</button>";
+
 }
 
         let tabela="<table>";
@@ -204,6 +208,7 @@ function construirSolucao(){
     }
 
     html+="<br>Valor Ótimo: <input type='number' step='any' id='valorFinal'>";
+    html+= "<button onclick='corrigir()'>Corrigir</button>";
     html+="</div>";
 
     div.innerHTML=html;
